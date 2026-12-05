@@ -1,0 +1,70 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Dashboard } from '@/components/dashboard';
+import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
+
+type DashboardData = {
+  customers: any[];
+  loans: any[];
+  installments: any[];
+  payments: any[];
+};
+
+export default function AdminPage() {
+  const router = useRouter();
+  const [data, setData] = useState<DashboardData>({ customers: [], loans: [], installments: [], payments: [] });
+  const [email, setEmail] = useState('Acesso por código');
+  const [loadError, setLoadError] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const db = getSupabaseBrowserClient();
+        const { data: { session }, error: sessionError } = await db.auth.getSession();
+        if (sessionError || !session) {
+          router.replace('/login');
+          return;
+        }
+        const { data: staff, error: staffError } = await db.from('staff_users').select('active').eq('user_id', session.user.id).maybeSingle();
+        if (staffError || !staff?.active) {
+          await db.auth.signOut();
+          router.replace('/login?error=access');
+          return;
+        }
+        const [customers, loans, installments, payments] = await Promise.all([
+          db.from('customers').select('*').order('full_name'),
+          db.from('loans').select('*').order('created_at', { ascending: false }),
+          db.from('installments').select('*').order('due_on'),
+          db.from('payments').select('*').order('received_on', { ascending: false }),
+        ]);
+        if (!active) return;
+        setEmail(session.user.email ?? 'Acesso por código');
+        setLoadError([customers.error, loans.error, installments.error, payments.error].some(Boolean));
+        setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [] });
+      } catch (error) {
+        console.error('Luc Cred: erro ao carregar painel', error);
+        if (active) setLoadError(true);
+      } finally {
+        if (active) setReady(true);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [router]);
+
+  if (!ready) return <main className="loading-screen"><div className="brand-mark small">LC</div><p>Carregando seu painel…</p></main>;
+
+  const query = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
+  return <Dashboard
+    {...data}
+    email={email}
+    loadError={loadError}
+    error={query.get('error') ?? ''}
+    saved={query.get('saved') ?? ''}
+    initialModal={query.get('modal') === 'settings' ? 'settings' : ''}
+  />;
+}
