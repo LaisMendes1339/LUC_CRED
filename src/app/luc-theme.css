@@ -80,10 +80,23 @@ html, body { background: var(--paper); color: var(--ink); }
 .login-card .remember-code input { accent-color: #2b669e; }
 .form-grid input:focus, .form-grid select:focus, .form-grid textarea:focus, .search-box:focus-within { border-color: #4c80b1; box-shadow: 0 0 0 3px #3d75aa1b; }
 .detail-drawer { border-left: 1px solid #e1e8f1; }
+.row-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; white-space: nowrap; }
+.row-action { width: 30px; height: 30px; color: #61758e; }
+.row-action:hover { background: #edf4fb; color: #1d568e; }
+.row-action.danger-action:hover { background: #fff0ef; color: #b34e48; }
+.customer-card-wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 0; }
+.customer-card-wrap .customer-card { width: 100%; }
+.customer-card-wrap .row-actions { padding-right: 4px; }
+.detail-note { margin: 12px 0; padding: 12px; border: 1px solid #e7edf5; border-radius: 8px; background: #f7f9fc; color: #596d85; font-size: 11px; line-height: 1.55; white-space: pre-wrap; }
+td .row-actions { min-width: max-content; }
+tbody tr:hover { background: #f9fbfe; }
+input, textarea, select, button { font: inherit; }
 
 @media (max-width: 760px) {
   .vehicle-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .notification-popover { right: -86px; }
+  .customer-card-wrap { gap: 1px; }
+  .row-action { width: 28px; height: 28px; }
 }
 @media (max-width: 420px) {
   .vehicle-metrics { grid-template-columns: 1fr; }

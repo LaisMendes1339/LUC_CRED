@@ -45,6 +45,43 @@ export async function createCustomer(form: FormData) {
   succeed('customer');
 }
 
+export async function updateCustomer(form: FormData) {
+  const id = field(form, 'id');
+  const fullName = field(form, 'full_name');
+  const cpf = field(form, 'cpf').replace(/\D/g, '');
+  const phoneDigits = field(form, 'phone').replace(/\D/g, '');
+  if (!/^[0-9a-f-]{36}$/i.test(id) || fullName.length < 2 || fullName.length > 140 || !validCpf(cpf) || (phoneDigits && !/^\d{10,11}$/.test(phoneDigits))) return fail('customer');
+  const phone = phoneDigits.length === 11 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,7)}-${phoneDigits.slice(7)}` : phoneDigits.length === 10 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,6)}-${phoneDigits.slice(6)}` : '';
+  const { error } = await getSupabaseBrowserClient().rpc('update_customer', { p_id:id,p_full_name:fullName,p_cpf:cpf,p_address:field(form,'address'),p_phone:phone });
+  if (error) return fail(error.code === '23505' ? 'cpf' : 'customer');
+  succeed('customer');
+}
+
+export async function updateVehicleInventory(form: FormData) {
+  const id=field(form,'id'),vehicleType=field(form,'vehicle_type'),model=field(form,'model'),year=Number(field(form,'model_year'));
+  const purchasedOn=field(form,'purchased_on'),purchasePrice=money(field(form,'purchase_price')),plate=field(form,'plate').toUpperCase();
+  if(!/^[0-9a-f-]{36}$/i.test(id)||!['car','motorcycle'].includes(vehicleType)||model.length<2||model.length>140||!Number.isInteger(year)||year<1886||year>2100||!dateValue(purchasedOn)||!purchasePrice||plate.length>12)return fail('vehicle');
+  const {error}=await getSupabaseBrowserClient().rpc('update_vehicle_inventory',{p_vehicle_id:id,p_vehicle_type:vehicleType,p_model:model,p_model_year:year,p_purchased_on:purchasedOn,p_purchase_price_cents:purchasePrice,p_plate:plate,p_notes:field(form,'notes')});
+  if(error)return fail('vehicle');succeed('vehicle-stock');
+}
+
+async function runMutation(rpc:string,args:Record<string,unknown>,saved='updated') {
+  const {error}=await getSupabaseBrowserClient().rpc(rpc,args);
+  if(error)return fail(error.code==='23505'?'cpf':'action');
+  succeed(saved);
+}
+const validId=(id:string)=>/^[0-9a-f-]{36}$/i.test(id);
+export async function deleteCustomer(id:string){if(validId(id))await runMutation('delete_customer',{p_id:id});}
+export async function updateLoanNotes(form:FormData){const id=field(form,'id');if(validId(id))await runMutation('update_loan_notes',{p_id:id,p_notes:field(form,'notes')},'loan');}
+export async function deleteLoan(id:string){if(validId(id))await runMutation('delete_loan',{p_id:id});}
+export async function deleteVehicleInventory(id:string){if(validId(id))await runMutation('delete_vehicle_inventory',{p_vehicle_id:id},'vehicle-stock');}
+export async function updateVehicleSaleNotes(form:FormData){const id=field(form,'id');if(validId(id))await runMutation('update_vehicle_sale_notes',{p_id:id,p_notes:field(form,'notes')},'vehicle');}
+export async function deleteVehicleSale(id:string){if(validId(id))await runMutation('delete_vehicle_sale',{p_id:id},'vehicle-stock');}
+export async function updatePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return fail('payment');await runMutation('update_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')},'payment');}
+export async function deletePayment(id:string){if(validId(id))await runMutation('delete_payment',{p_id:id});}
+export async function updateVehiclePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return fail('payment');await runMutation('update_vehicle_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')},'payment');}
+export async function deleteVehiclePayment(id:string){if(validId(id))await runMutation('delete_vehicle_payment',{p_id:id});}
+
 export async function createLoan(form: FormData) {
   const customerId = field(form, 'customer_id');
   const principal = money(field(form, 'principal'));
@@ -104,12 +141,29 @@ function schedule(values: number[], firstDue: string, frequency: string) {
   });
 }
 
-export async function createVehicleSale(form: FormData) {
+export async function createVehicleInventory(form: FormData) {
   const vehicleType = field(form, 'vehicle_type');
   const model = field(form, 'model');
   const modelYear = Number(field(form, 'model_year'));
   const purchasedOn = field(form, 'purchased_on');
   const purchasePrice = money(field(form, 'purchase_price'));
+  const plate = field(form, 'plate').toUpperCase();
+  if (!['car', 'motorcycle'].includes(vehicleType) || model.length < 2 || model.length > 140 || !Number.isInteger(modelYear) || modelYear < 1886 || modelYear > 2100 || !dateValue(purchasedOn) || !purchasePrice || plate.length > 12) return fail('vehicle');
+  const { error } = await getSupabaseBrowserClient().rpc('create_vehicle_inventory', {
+    p_vehicle_type: vehicleType,
+    p_model: model,
+    p_model_year: modelYear,
+    p_purchased_on: purchasedOn,
+    p_purchase_price_cents: purchasePrice,
+    p_plate: plate,
+    p_notes: field(form, 'notes'),
+  });
+  if (error) return fail('vehicle');
+  succeed('vehicle-stock');
+}
+
+export async function createVehicleSale(form: FormData) {
+  const vehicleId = field(form, 'vehicle_id');
   const soldOn = field(form, 'sold_on');
   const salePrice = money(field(form, 'sale_price'));
   const rate = Number(field(form, 'interest_rate'));
@@ -117,7 +171,7 @@ export async function createVehicleSale(form: FormData) {
   const frequency = field(form, 'frequency');
   const count = Number(field(form, 'count'));
   const firstDue = field(form, 'first_due_on');
-  if (!['car', 'motorcycle'].includes(vehicleType) || model.length < 2 || model.length > 140 || !Number.isInteger(modelYear) || modelYear < 1886 || modelYear > 2100 || !dateValue(purchasedOn) || !purchasePrice || !dateValue(soldOn) || !salePrice || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600 || !dateValue(firstDue)) return fail('vehicle');
+  if (!/^[0-9a-f-]{36}$/i.test(vehicleId) || !dateValue(soldOn) || !salePrice || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600 || !dateValue(firstDue)) return fail('vehicle');
 
   const custom = field(form, 'custom_values').split(/[\n;]+/).map(value => money(value.trim())).filter(Boolean);
   if (custom.length && custom.length !== count) return fail('installments');
@@ -136,12 +190,8 @@ export async function createVehicleSale(form: FormData) {
   }
   if (values.some(amount => !amount)) return fail('installments');
 
-  const { error } = await getSupabaseBrowserClient().rpc('create_vehicle_sale', {
-    p_vehicle_type: vehicleType,
-    p_model: model,
-    p_model_year: modelYear,
-    p_purchased_on: purchasedOn,
-    p_purchase_price_cents: purchasePrice,
+  const { error } = await getSupabaseBrowserClient().rpc('create_vehicle_sale_from_inventory', {
+    p_vehicle_id: vehicleId,
     p_sold_on: soldOn,
     p_sale_price_cents: salePrice,
     p_interest_rate: mode === 'fixed_monthly' ? rate : 0,

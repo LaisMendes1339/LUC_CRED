@@ -4,26 +4,14 @@ import { useState } from 'react';
 import { CarFront } from 'lucide-react';
 import { createVehicleSale } from '@/lib/client-actions';
 
+type InventoryVehicle = { id: string; model: string; model_year: number; purchase_price_cents: number };
 const today = () => new Date().toLocaleDateString('en-CA');
-const plusDays = (days: number) => {
-  const date = new Date(today() + 'T12:00:00');
-  date.setDate(date.getDate() + days);
-  return date.toLocaleDateString('en-CA');
-};
+const plusDays = (days: number) => { const date = new Date(`${today()}T12:00:00`); date.setDate(date.getDate() + days); return date.toLocaleDateString('en-CA'); };
 const digits = (value: string) => value.replace(/\D/g, '');
 const moneyText = (value: string) => digits(value) ? (Number(digits(value)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
-const parseMoney = (value: string) => {
-  const normalized = value.trim().replace(/\./g, '').replace(',', '.');
-  const amount = Number(normalized);
-  return Number.isSafeInteger(Math.round(amount * 100)) ? Math.round(amount * 100) : 0;
-};
+const parseMoney = (value: string) => { const normalized = value.trim().replace(/\./g, '').replace(',', '.'); const amount = Number(normalized); return Number.isSafeInteger(Math.round(amount * 100)) ? Math.round(amount * 100) : 0; };
 
-function CurrencyField({name,label,required=false,placeholder}:{name:string;label:string;required?:boolean;placeholder:string}) {
-  const [value,setValue]=useState('');
-  return <label>{label}<input name={name} value={value} onChange={event=>setValue(moneyText(event.target.value))} inputMode="decimal" placeholder={placeholder} required={required}/></label>;
-}
-
-export function VehicleForm({onCancel}:{onCancel:()=>void}) {
+export function VehicleForm({ vehicle, onCancel }: { vehicle: InventoryVehicle; onCancel: () => void }) {
   const [mode,setMode]=useState('fixed_monthly');
   const [frequency,setFrequency]=useState('monthly');
   const [count,setCount]=useState('12');
@@ -33,14 +21,11 @@ export function VehicleForm({onCancel}:{onCancel:()=>void}) {
   const n=Math.max(1,Number(count)||1);
   const saleCents=parseMoney(salePrice);
   const months=frequency==='weekly'?n/4.345:frequency==='fortnightly'?n/2.172:frequency==='monthly'?n:0;
-  const suggested=mode==='fixed_monthly'&&saleCents>0?Math.round(saleCents*(1+(Number(rate)||0)/100*months)/n):0;
+  const suggested=mode==='fixed_monthly'&&saleCents>0?Math.round((saleCents*(1+(Number(rate)||0)/100*months))/n):0;
 
   return <form action={createVehicleSale} className="form-grid">
-    <label>Tipo de veículo<select name="vehicle_type"><option value="car">Automóvel</option><option value="motorcycle">Motocicleta</option></select></label>
-    <label>Modelo<input name="model" required minLength={2} maxLength={140} placeholder="Ex.: Honda Civic EXL"/></label>
-    <label>Ano modelo<input name="model_year" type="number" min="1886" max="2100" defaultValue={new Date().getFullYear()} required/></label>
-    <label>Data da compra<input name="purchased_on" type="date" defaultValue={today()} required/></label>
-    <CurrencyField name="purchase_price" label="Valor de compra" placeholder="45.000,00" required/>
+    <input type="hidden" name="vehicle_id" value={vehicle.id}/>
+    <div className="customer-hint full"><span className="customer-avatar"><CarFront size={17}/></span><span><b>{vehicle.model} · {vehicle.model_year}</b><small>Comprado por {(vehicle.purchase_price_cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</small></span></div>
     <label>Data da venda<input name="sold_on" type="date" defaultValue={today()} required/></label>
     <label>Preço de venda<input name="sale_price" value={salePrice} onChange={event=>setSalePrice(moneyText(event.target.value))} inputMode="decimal" placeholder="52.000,00" required/></label>
     <div className="field-divider full"><span>CONDIÇÕES DA VENDA</span></div>
@@ -54,8 +39,7 @@ export function VehicleForm({onCancel}:{onCancel:()=>void}) {
     <label>Quantidade de parcelas<input name="count" type="number" min="1" max="600" value={count} onChange={event=>setCount(event.target.value)} required/></label>
     <label>Primeiro vencimento<input name="first_due_on" type="date" defaultValue={plusDays(30)} required/></label>
     {mode==='fixed_monthly'&&<label>Parcela estimada<input value={suggested?(suggested/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Informe preço e prazo'} readOnly/><small>Estimativa linear, ajustada ao prazo escolhido.</small></label>}
-    <input type="hidden" name="custom_values" value=""/>
-    <label className="full">Observações<textarea name="notes" rows={2} maxLength={1000} placeholder="Placa ou condições da venda (opcional)"/></label>
-    <div className="modal-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button className="button primary"><CarFront size={16}/> Registrar venda</button></div>
+    <label className="full">Observações da venda<textarea name="notes" rows={2} maxLength={1000} placeholder="Condições da venda (opcional)"/></label>
+    <div className="modal-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button className="button primary"><CarFront size={16}/> Lançar venda</button></div>
   </form>;
 }

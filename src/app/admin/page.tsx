@@ -11,13 +11,14 @@ type DashboardData = {
   installments: any[];
   payments: any[];
   vehicleSales: any[];
+  vehicles: any[];
   vehicleInstallments: any[];
   vehiclePayments: any[];
 };
 
 export default function AdminPage() {
   const router = useRouter();
-  const [data, setData] = useState<DashboardData>({ customers: [], loans: [], installments: [], payments: [], vehicleSales: [], vehicleInstallments: [], vehiclePayments: [] });
+  const [data, setData] = useState<DashboardData>({ customers: [], loans: [], installments: [], payments: [], vehicleSales: [], vehicles: [], vehicleInstallments: [], vehiclePayments: [] });
   const [email, setEmail] = useState('Acesso por código');
   const [loadError, setLoadError] = useState(false);
   const [vehicleLoadError, setVehicleLoadError] = useState(false);
@@ -39,14 +40,15 @@ export default function AdminPage() {
           router.replace('/login?error=access');
           return;
         }
-        const [customers, loans, installments, payments, vehicleSales, vehicleInstallments, vehiclePayments] = await Promise.all([
-          db.from('customers').select('*').order('full_name'),
-          db.from('loans').select('*').order('created_at', { ascending: false }),
-          db.from('installments').select('*').order('due_on'),
-          db.from('payments').select('*').order('received_on', { ascending: false }),
-          db.from('vehicle_sales').select('*').order('created_at', { ascending: false }),
-          db.from('vehicle_installments').select('*').order('due_on'),
-          db.from('vehicle_payments').select('*').order('received_on', { ascending: false }),
+        const [customers, loans, installments, payments, vehicles, vehicleSales, vehicleInstallments, vehiclePayments] = await Promise.all([
+          db.from('customers').select('id,full_name,cpf,address,phone,created_at').order('full_name'),
+          db.from('loans').select('id,customer_id,principal_cents,lent_on,interest_rate,interest_mode,payment_frequency,installment_count,first_due_on,agreed_total_cents,notes,status').order('created_at', { ascending: false }),
+          db.from('installments').select('id,loan_id,installment_number,due_on,amount_cents,paid_cents').order('due_on'),
+          db.from('payments').select('id,loan_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
+          db.from('vehicles').select('id,vehicle_type,model,model_year,purchased_on,purchase_price_cents,plate,notes,status,created_at').order('created_at', { ascending: false }),
+          db.from('vehicle_sales').select('id,inventory_vehicle_id,vehicle_type,model,model_year,purchased_on,purchase_price_cents,sold_on,sale_price_cents,interest_rate,interest_mode,payment_frequency,installment_count,first_due_on,agreed_total_cents,notes,status').order('created_at', { ascending: false }),
+          db.from('vehicle_installments').select('id,vehicle_sale_id,installment_number,due_on,amount_cents,paid_cents').order('due_on'),
+          db.from('vehicle_payments').select('id,vehicle_sale_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
         ]);
         if (!active) return;
         setEmail(session.user.email ?? 'Acesso por código');
@@ -55,6 +57,7 @@ export default function AdminPage() {
           ['loans', loans.error],
           ['installments', installments.error],
           ['payments', payments.error],
+          ['vehicles', vehicles.error],
           ['vehicle_sales', vehicleSales.error],
           ['vehicle_installments', vehicleInstallments.error],
           ['vehicle_payments', vehiclePayments.error],
@@ -62,8 +65,8 @@ export default function AdminPage() {
         const failedQueries = queryErrors.flatMap(([table, error]) => error ? [{ table, code: error.code, message: error.message }] : []);
         if (failedQueries.length) console.error('Luc Cred: consultas do painel falharam', failedQueries);
         setLoadError([customers.error, loans.error, installments.error, payments.error].some(Boolean));
-        setVehicleLoadError([vehicleSales.error, vehicleInstallments.error, vehiclePayments.error].some(Boolean));
-        setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [], vehicleSales: vehicleSales.data ?? [], vehicleInstallments: vehicleInstallments.data ?? [], vehiclePayments: vehiclePayments.data ?? [] });
+        setVehicleLoadError([vehicles.error, vehicleSales.error, vehicleInstallments.error, vehiclePayments.error].some(Boolean));
+        setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [], vehicles: vehicles.data ?? [], vehicleSales: vehicleSales.data ?? [], vehicleInstallments: vehicleInstallments.data ?? [], vehiclePayments: vehiclePayments.data ?? [] });
       } catch (error) {
         console.error('Luc Cred: erro ao carregar painel', error);
         if (active) setLoadError(true);
