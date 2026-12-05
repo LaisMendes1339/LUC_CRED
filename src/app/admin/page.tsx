@@ -50,6 +50,17 @@ export default function AdminPage() {
         ]);
         if (!active) return;
         setEmail(session.user.email ?? 'Acesso por código');
+        const queryErrors = [
+          ['customers', customers.error],
+          ['loans', loans.error],
+          ['installments', installments.error],
+          ['payments', payments.error],
+          ['vehicle_sales', vehicleSales.error],
+          ['vehicle_installments', vehicleInstallments.error],
+          ['vehicle_payments', vehiclePayments.error],
+        ] as const;
+        const failedQueries = queryErrors.flatMap(([table, error]) => error ? [{ table, code: error.code, message: error.message }] : []);
+        if (failedQueries.length) console.error('Luc Cred: consultas do painel falharam', failedQueries);
         setLoadError([customers.error, loans.error, installments.error, payments.error].some(Boolean));
         setVehicleLoadError([vehicleSales.error, vehicleInstallments.error, vehiclePayments.error].some(Boolean));
         setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [], vehicleSales: vehicleSales.data ?? [], vehicleInstallments: vehicleInstallments.data ?? [], vehiclePayments: vehiclePayments.data ?? [] });
