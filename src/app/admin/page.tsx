@@ -10,13 +10,17 @@ type DashboardData = {
   loans: any[];
   installments: any[];
   payments: any[];
+  vehicleSales: any[];
+  vehicleInstallments: any[];
+  vehiclePayments: any[];
 };
 
 export default function AdminPage() {
   const router = useRouter();
-  const [data, setData] = useState<DashboardData>({ customers: [], loans: [], installments: [], payments: [] });
+  const [data, setData] = useState<DashboardData>({ customers: [], loans: [], installments: [], payments: [], vehicleSales: [], vehicleInstallments: [], vehiclePayments: [] });
   const [email, setEmail] = useState('Acesso por código');
   const [loadError, setLoadError] = useState(false);
+  const [vehicleLoadError, setVehicleLoadError] = useState(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -35,16 +39,20 @@ export default function AdminPage() {
           router.replace('/login?error=access');
           return;
         }
-        const [customers, loans, installments, payments] = await Promise.all([
+        const [customers, loans, installments, payments, vehicleSales, vehicleInstallments, vehiclePayments] = await Promise.all([
           db.from('customers').select('*').order('full_name'),
           db.from('loans').select('*').order('created_at', { ascending: false }),
           db.from('installments').select('*').order('due_on'),
           db.from('payments').select('*').order('received_on', { ascending: false }),
+          db.from('vehicle_sales').select('*').order('created_at', { ascending: false }),
+          db.from('vehicle_installments').select('*').order('due_on'),
+          db.from('vehicle_payments').select('*').order('received_on', { ascending: false }),
         ]);
         if (!active) return;
         setEmail(session.user.email ?? 'Acesso por código');
         setLoadError([customers.error, loans.error, installments.error, payments.error].some(Boolean));
-        setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [] });
+        setVehicleLoadError([vehicleSales.error, vehicleInstallments.error, vehiclePayments.error].some(Boolean));
+        setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [], vehicleSales: vehicleSales.data ?? [], vehicleInstallments: vehicleInstallments.data ?? [], vehiclePayments: vehiclePayments.data ?? [] });
       } catch (error) {
         console.error('Luc Cred: erro ao carregar painel', error);
         if (active) setLoadError(true);
@@ -63,6 +71,7 @@ export default function AdminPage() {
     {...data}
     email={email}
     loadError={loadError}
+    vehicleLoadError={vehicleLoadError}
     error={query.get('error') ?? ''}
     saved={query.get('saved') ?? ''}
     initialModal={query.get('modal') === 'settings' ? 'settings' : ''}

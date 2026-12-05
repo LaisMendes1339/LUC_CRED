@@ -4,7 +4,7 @@ Painel privado para controlar clientes, empréstimos, cronogramas, pagamentos e 
 
 ## Banco de dados
 
-No projeto Supabase dedicado do Luc Cred, aplique os arquivos em `supabase/migrations` em ordem crescente. As migrações criam as tabelas de clientes e empréstimos, ativam RLS, limitam as funções de escrita a uma sessão autorizada e configuram a validação segura do código de acesso.
+No projeto Supabase dedicado do Luc Cred, aplique os arquivos em `supabase/migrations` em ordem crescente. As migrações criam as tabelas de clientes e empréstimos, o módulo de venda de automóveis e motocicletas, ativam RLS, limitam as funções de escrita a uma sessão autorizada e configuram a validação segura do código de acesso.
 
 Em **Authentication → Sign In / Providers**, habilite **Allow anonymous sign-ins** para que o app possa trocar o código por uma sessão. Mesmo com essa opção habilitada, a sessão só acessa o painel depois que o banco valida o código.
 
@@ -24,6 +24,10 @@ npm.cmd run dev
 Valores monetários são salvos em centavos. A modalidade de juros mensais sugere parcelas iguais pelo cálculo linear `principal × (1 + taxa × meses) / parcelas`; é possível substituir o valor ou informar cada parcela. A opção de valores combinados soma as parcelas informadas. A periodicidade controla vencimentos semanais, quinzenais, mensais ou a cada 30 dias quando personalizada.
 
 Pagamentos parciais e antecipados são distribuídos pelas parcelas pendentes mais antigas, em uma única transação.
+
+## Automóveis
+
+Registre tipo, modelo, ano, data e custo de compra, preço e data de venda, juros, periodicidade e parcelas. No modo **Valor combinado**, o total informado é distribuído igualmente pelas parcelas, preservando os centavos restantes. O custo de compra e o resultado bruto ficam visíveis na carteira. Os recebimentos também são alocados primeiro às parcelas mais antigas e protegidos pelas mesmas políticas de acesso.
 
 ## Publicação
 
