@@ -79,8 +79,7 @@ async function runMutation(rpc:string,args:Record<string,unknown>):Promise<strin
     const message=error.message.toUpperCase();
     if(error.code==='23505')return 'cpf';
     if(message.includes('CUSTOMER_HAS_LOANS'))return 'customer_has_loans';
-    if(message.includes('LOAN_HAS_PAYMENTS'))return 'loan_has_payments';
-    if(message.includes('VEHICLE_SALE_HAS_PAYMENTS'))return 'sale_has_payments';
+    if(message.includes('RECEIVABLE_ARCHIVED'))return 'receivable_archived';
     if(message.includes('RECEIVABLE_NOT_ACTIVE'))return 'receivable_closed';
     if(message.includes('RECEIVABLE_BALANCE_CHANGED'))return 'receivable_balance_changed';
     if(message.includes('NOT_AUTHORIZED'))return 'access';
@@ -88,6 +87,11 @@ async function runMutation(rpc:string,args:Record<string,unknown>):Promise<strin
   }
   return null;
 }
+function paymentFailure(message: string) {
+  if (message.includes('RECEIVABLE_ARCHIVED')) return 'receivable_archived';
+  return message.includes('EXCEEDS') ? 'overpay' : 'payment';
+}
+
 const validId=(id:string)=>/^[0-9a-f-]{36}$/i.test(id);
 
 export async function closeReceivable(
@@ -120,14 +124,14 @@ export async function registerInstallmentPayment(form:FormData){
   const installmentId=field(form,'installment_id'),receivedOn=field(form,'received_on'),amount=money(field(form,'amount'));
   if(!validId(installmentId)||!dateValue(receivedOn)||!amount)return 'payment';
   const {error}=await getSupabaseBrowserClient().rpc('register_installment_payment',{p_installment_id:installmentId,p_received_on:receivedOn,p_amount_cents:amount,p_note:field(form,'note')});
-  if(error){console.error('Luc Cred: falha ao registrar recebimento da parcela',{code:error.code,message:error.message});return error.message.includes('EXCEEDS')?'overpay':'payment';}
+  if(error){console.error('Luc Cred: falha ao registrar recebimento da parcela',{code:error.code,message:error.message});return paymentFailure(error.message);}
   return null;
 }
 export async function registerVehicleInstallmentPayment(form:FormData){
   const installmentId=field(form,'installment_id'),receivedOn=field(form,'received_on'),amount=money(field(form,'amount'));
   if(!validId(installmentId)||!dateValue(receivedOn)||!amount)return 'payment';
   const {error}=await getSupabaseBrowserClient().rpc('register_vehicle_installment_payment',{p_installment_id:installmentId,p_received_on:receivedOn,p_amount_cents:amount,p_note:field(form,'note')});
-  if(error){console.error('Luc Cred: falha ao registrar recebimento da parcela de veículo',{code:error.code,message:error.message});return error.message.includes('EXCEEDS')?'overpay':'payment';}
+  if(error){console.error('Luc Cred: falha ao registrar recebimento da parcela de veículo',{code:error.code,message:error.message});return paymentFailure(error.message);}
   return null;
 }
 
@@ -265,7 +269,7 @@ export async function registerVehiclePayment(form: FormData) {
     p_amount_cents: amount,
     p_note: field(form, 'note'),
   });
-  if (error) return error.message.includes('EXCEEDS') ? 'overpay' : 'payment';
+  if (error) return paymentFailure(error.message);
   return null;
 }
 
@@ -280,7 +284,7 @@ export async function registerPayment(form: FormData) {
     p_amount_cents: amount,
     p_note: field(form, 'note'),
   });
-  if (error) return error.message.includes('EXCEEDS') ? 'overpay' : 'payment';
+  if (error) return paymentFailure(error.message);
   return null;
 }
 
