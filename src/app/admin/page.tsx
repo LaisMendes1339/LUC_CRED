@@ -1,83 +1,74 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Dashboard } from '@/components/dashboard';
+import { Dashboard, type DashboardData } from '@/components/dashboard';
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
 
-type DashboardData = {
-  customers: any[];
-  loans: any[];
-  installments: any[];
-  payments: any[];
-  vehicleSales: any[];
-  vehicles: any[];
-  vehicleInstallments: any[];
-  vehiclePayments: any[];
+const emptyData: DashboardData = {
+  customers: [], loans: [], installments: [], payments: [],
+  vehicles: [], vehicleSales: [], vehicleInstallments: [], vehiclePayments: [],
 };
 
 export default function AdminPage() {
   const router = useRouter();
-  const [data, setData] = useState<DashboardData>({ customers: [], loans: [], installments: [], payments: [], vehicleSales: [], vehicles: [], vehicleInstallments: [], vehiclePayments: [] });
+  const [data, setData] = useState(emptyData);
   const [email, setEmail] = useState('Acesso por código');
   const [loadError, setLoadError] = useState(false);
-  const [vehicleLoadError, setVehicleLoadError] = useState(false);
   const [ready, setReady] = useState(false);
+  const latestRequest = useRef(0);
+  const invalidateRequest = useCallback(() => { latestRequest.current++; }, []);
 
-  const refreshData = useCallback(async (isActive: () => boolean = () => true) => {
-      try {
-        const db = getSupabaseBrowserClient();
-        const { data: { session }, error: sessionError } = await db.auth.getSession();
-        if (sessionError || !session) {
-          if (isActive()) router.replace('/login');
-          return;
-        }
-        const { data: staff, error: staffError } = await db.from('staff_users').select('active').eq('user_id', session.user.id).maybeSingle();
-        if (staffError || !staff?.active) {
-          await db.auth.signOut();
-          if (isActive()) router.replace('/login?error=access');
-          return;
-        }
-        const [customers, loans, installments, payments, vehicles, vehicleSales, vehicleInstallments, vehiclePayments] = await Promise.all([
-          db.from('customers').select('id,full_name,cpf,address,phone,created_at').order('full_name'),
-          db.from('loans').select('id,customer_id,principal_cents,lent_on,interest_rate,interest_mode,payment_frequency,installment_count,first_due_on,agreed_total_cents,notes,status').order('created_at', { ascending: false }),
-          db.from('installments').select('id,loan_id,installment_number,due_on,amount_cents,paid_cents,collection_status').order('due_on'),
-          db.from('payments').select('id,loan_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
-          db.from('vehicles').select('id,vehicle_type,model,model_year,purchased_on,purchase_price_cents,plate,notes,status,created_at').order('created_at', { ascending: false }),
-          db.from('vehicle_sales').select('id,inventory_vehicle_id,vehicle_type,model,model_year,purchased_on,purchase_price_cents,sold_on,sale_price_cents,interest_rate,interest_mode,payment_frequency,installment_count,first_due_on,agreed_total_cents,notes,status').order('created_at', { ascending: false }),
-          db.from('vehicle_installments').select('id,vehicle_sale_id,installment_number,due_on,amount_cents,paid_cents,collection_status').order('due_on'),
-          db.from('vehicle_payments').select('id,vehicle_sale_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
-        ]);
-        if (!isActive()) return;
-        setEmail(session.user.email ?? 'Acesso por código');
-        const queryErrors = [
-          ['customers', customers.error],
-          ['loans', loans.error],
-          ['installments', installments.error],
-          ['payments', payments.error],
-          ['vehicles', vehicles.error],
-          ['vehicle_sales', vehicleSales.error],
-          ['vehicle_installments', vehicleInstallments.error],
-          ['vehicle_payments', vehiclePayments.error],
-        ] as const;
-        const failedQueries = queryErrors.flatMap(([table, error]) => error ? [{ table, code: error.code, message: error.message }] : []);
-        if (failedQueries.length) console.error('Luc Cred: consultas do painel falharam', failedQueries);
-        setLoadError([customers.error, loans.error, installments.error, payments.error].some(Boolean));
-        setVehicleLoadError([vehicles.error, vehicleSales.error, vehicleInstallments.error, vehiclePayments.error].some(Boolean));
-        setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [], vehicles: vehicles.data ?? [], vehicleSales: vehicleSales.data ?? [], vehicleInstallments: vehicleInstallments.data ?? [], vehiclePayments: vehiclePayments.data ?? [] });
-      } catch (error) {
-        console.error('Luc Cred: erro ao carregar painel', error);
-        if (isActive()) setLoadError(true);
-      } finally {
-        if (isActive()) setReady(true);
+  const refreshData = useCallback(async () => {
+    const request = ++latestRequest.current;
+    try {
+      const db = getSupabaseBrowserClient();
+      const { data: { session }, error: sessionError } = await db.auth.getSession();
+      if (latestRequest.current !== request) return;
+      if (sessionError) throw sessionError;
+      if (!session) {
+        setData(emptyData);
+        router.replace('/login');
+        return;
       }
+
+      const { data: snapshot, error } = await db.rpc('luc_cred_dashboard');
+      if (latestRequest.current !== request) return;
+      if (error) throw error;
+      if (!snapshot) {
+        setData(emptyData);
+        router.replace('/login?error=access');
+        return;
+      }
+
+      setEmail(session.user.email ?? 'Acesso por código');
+      setData(snapshot);
+      setLoadError(false);
+    } catch (error) {
+      if (latestRequest.current !== request) return;
+      console.error('Luc Cred: erro ao carregar painel', error);
+      setLoadError(true);
+    } finally {
+      if (latestRequest.current === request) setReady(true);
+    }
   }, [router]);
 
   useEffect(() => {
-    let active = true;
-    void refreshData(() => active);
-    return () => { active = false; };
-  }, [refreshData]);
+    const initialLoad = window.setTimeout(() => void refreshData(), 0);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshData();
+    };
+    const interval = window.setInterval(refreshWhenVisible, 15_000);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    window.addEventListener('online', refreshWhenVisible);
+    return () => {
+      invalidateRequest();
+      window.clearTimeout(initialLoad);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+      window.removeEventListener('online', refreshWhenVisible);
+    };
+  }, [invalidateRequest, refreshData]);
 
   if (!ready) return <main className="loading-screen" aria-busy="true" aria-label="Carregando dados"><span className="loading-spinner" aria-hidden="true" /></main>;
 
@@ -86,8 +77,7 @@ export default function AdminPage() {
     {...data}
     email={email}
     loadError={loadError}
-    vehicleLoadError={vehicleLoadError}
-    onDataChange={() => refreshData()}
+    onDataChange={refreshData}
     initialModal={query.get('modal') === 'settings' ? 'settings' : ''}
   />;
 }
