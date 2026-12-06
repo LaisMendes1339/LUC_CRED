@@ -93,7 +93,7 @@ tbody tr:hover { background: #f9fbfe; }
 input, textarea, select, button { font: inherit; }
 
 .mobile-bottom-nav { display: none; }
-.calendar-layout { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(320px,.85fr); gap: 15px; align-items: start; }
+.calendar-layout { display: grid; gap: 15px; }
 .calendar-panel, .calendar-detail { padding: 20px; min-width: 0; }
 .calendar-heading, .calendar-month-control, .calendar-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .calendar-heading h2, .calendar-detail-heading h2 { margin: 6px 0 0; color: #142944; font-size: 16px; letter-spacing: -.25px; }
@@ -114,6 +114,8 @@ input, textarea, select, button { font: inherit; }
 .calendar-day-number { color: #294561; font-size: 10px; font-weight: 700; }
 .calendar-day>b { overflow: hidden; width: 100%; color: #788ba2; font-size: clamp(7px,.72vw,9px); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-day.has-amount>b { color: #214f7f; font-weight: 750; }
+.calendar-day.has-amount>.calendar-late { color: #a84938; }
+.calendar-day>.calendar-received, .calendar-day.has-amount>.calendar-received { color: #187146; }
 .calendar-day small { overflow: hidden; max-width: 100%; color: #9aa8b8; font-size: 8px; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-blank { min-height: 77px; }
 .calendar-legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 13px; color: #7c8ca0; font-size: 9px; }
@@ -124,6 +126,13 @@ input, textarea, select, button { font: inherit; }
 .calendar-detail { overflow: hidden; }
 .calendar-detail-heading { margin-bottom: 14px; }
 .calendar-detail-heading h2 { max-width: 290px; font-size: 13px; line-height: 1.45; text-transform: capitalize; }
+.calendar-detail h3 { color: #142944; font-size: 13px; margin: 16px 0 8px; }
+.calendar-receipts { margin: 0; padding: 0; list-style: none; }
+.calendar-receipts li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid #e7edf5; }
+.calendar-receipts li span { min-width: 0; }
+.calendar-receipts li small { display: block; color: #586e88; overflow-wrap: anywhere; }
+.calendar-receipts li strong { color: #187146; white-space: nowrap; }
+.installment-values { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 8px; max-height: 260px; overflow: auto; }
 .collection-panel { margin-bottom: 15px; }
 .collection-panel .panel-heading { margin-bottom: 12px; }
 .collection-table td { vertical-align: middle; }
