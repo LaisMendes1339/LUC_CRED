@@ -93,7 +93,7 @@ tbody tr:hover { background: #f9fbfe; }
 input, textarea, select, button { font: inherit; }
 
 .mobile-bottom-nav { display: none; }
-.calendar-layout { display: grid; gap: 15px; }
+.calendar-layout { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(290px, 1fr); gap: 15px; align-items: start; }
 .calendar-panel, .calendar-detail { padding: 20px; min-width: 0; }
 .calendar-heading, .calendar-month-control, .calendar-detail-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .calendar-heading h2, .calendar-detail-heading h2 { margin: 6px 0 0; color: #142944; font-size: 16px; letter-spacing: -.25px; }
@@ -132,6 +132,19 @@ input, textarea, select, button { font: inherit; }
 .calendar-receipts li span { min-width: 0; }
 .calendar-receipts li small { display: block; color: #586e88; overflow-wrap: anywhere; }
 .calendar-receipts li strong { color: #187146; white-space: nowrap; }
+.calendar-installments { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.calendar-installments li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; border-top: 1px solid #e7edf5; }
+.calendar-installments li > div { min-width: 0; }
+.calendar-installments small { display: block; margin-top: 3px; color: #586e88; }
+.calendar-installment-amount { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.receivable-actions { margin-inline-start: 6px; }
+.cancel-receivable { color: #9a3d32; }
+.closure-copy { margin: 0; color: #586e88; }
+.receipt-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.receipt-filters > label { display: grid; gap: 4px; color: #294561; font-size: 12px; font-weight: 600; }
+.receipt-filters select { min-width: 180px; max-width: 100%; border: 1px solid #d6e2ef; border-radius: 8px; padding: 8px 10px; background: white; color: #234f7d; }
+.table-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 8px; border-top: 1px solid #e7edf5; padding: 8px 14px; color: #586e88; font-size: 12px; }
+.table-pagination button:disabled { opacity: .45; cursor: default; }
 .installment-values { display: grid; grid-template-columns: repeat(auto-fit,minmax(130px,1fr)); gap: 8px; max-height: 260px; overflow: auto; }
 .collection-panel { margin-bottom: 15px; }
 .collection-panel .panel-heading { margin-bottom: 12px; }
@@ -152,7 +165,7 @@ input, textarea, select, button { font: inherit; }
 .collection-action-menu>button { display: flex; align-items: center; gap: 8px; padding: 9px 8px; border: 0; border-radius: 6px; background: transparent; color: #334c67; font-size: 10px; text-align: left; }
 .collection-action-menu>button:hover { background: #f1f6fb; color: #194b7b; }
 
-@media (max-width: 1050px) { .calendar-layout { grid-template-columns: 1fr; } .calendar-detail .collection-table table { min-width: 650px; } }
+@media (max-width: 1050px) { .calendar-layout { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   .mobile-bottom-nav { position: fixed; z-index: 18; inset: auto 0 0; display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); min-height: 62px; padding: 5px 4px max(5px,env(safe-area-inset-bottom)); border-top: 1px solid #dce5ef; background: #fff; box-shadow: 0 -7px 24px #102a4510; }
   .mobile-bottom-nav>button { display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px 1px; border: 0; border-radius: 8px; background: transparent; color: #75869b; }
