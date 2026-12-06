@@ -81,12 +81,29 @@ async function runMutation(rpc:string,args:Record<string,unknown>):Promise<strin
     if(message.includes('CUSTOMER_HAS_LOANS'))return 'customer_has_loans';
     if(message.includes('LOAN_HAS_PAYMENTS'))return 'loan_has_payments';
     if(message.includes('VEHICLE_SALE_HAS_PAYMENTS'))return 'sale_has_payments';
+    if(message.includes('RECEIVABLE_NOT_ACTIVE'))return 'receivable_closed';
+    if(message.includes('RECEIVABLE_BALANCE_CHANGED'))return 'receivable_balance_changed';
     if(message.includes('NOT_AUTHORIZED'))return 'access';
     return 'action';
   }
   return null;
 }
 const validId=(id:string)=>/^[0-9a-f-]{36}$/i.test(id);
+
+export async function closeReceivable(
+  form: FormData,
+  target: { id: string; kind: 'loan' | 'vehicle'; action: 'cancel' | 'settle'; balance: number },
+) {
+  const receivedOn = field(form, 'received_on');
+  if (target.action === 'settle' && !dateValue(receivedOn)) return 'payment';
+  return runMutation('close_receivable', {
+    p_id: target.id,
+    p_kind: target.kind,
+    p_action: target.action,
+    p_balance_cents: target.balance,
+    p_received_on: target.action === 'settle' ? receivedOn : null,
+  });
+}
 export async function deleteCustomer(id:string){return validId(id)?runMutation('delete_customer',{p_id:id}):'action';}
 export async function updateLoanNotes(form:FormData){const id=field(form,'id');return validId(id)?runMutation('update_loan_notes',{p_id:id,p_notes:field(form,'notes')}):'action';}
 export async function deleteLoan(id:string){return validId(id)?runMutation('delete_loan',{p_id:id}):'action';}
