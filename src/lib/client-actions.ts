@@ -14,6 +14,17 @@ const money = (value: string) => {
 const dateValue = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 const field = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
+function customerFailure(error?: { code?: string; message?: string }) {
+  if (!error) return fail('customer');
+  console.error('Luc Cred: falha ao salvar cliente', { code: error.code, message: error.message });
+  if (error.code === '23505') return fail('cpf');
+  const message = error.message?.toUpperCase() ?? '';
+  if (message.includes('INVALID_CPF')) return fail('cpf_invalid');
+  if (message.includes('NOT_AUTHORIZED')) return fail('access');
+  if (message.includes('INVALID_CUSTOMER')) return fail('customer');
+  return fail('customer_save');
+}
+
 function validCpf(value: string) {
   if (!/^\d{11}$/.test(value) || /^(\d)\1{10}$/.test(value)) return false;
   const digits = value.split('').map(Number);
@@ -29,7 +40,9 @@ export async function createCustomer(form: FormData) {
   const fullName = field(form, 'full_name');
   const cpf = field(form, 'cpf').replace(/\D/g, '');
   const phoneDigits = field(form, 'phone').replace(/\D/g, '');
-  if (fullName.length < 2 || fullName.length > 140 || !validCpf(cpf) || (phoneDigits && !/^\d{10,11}$/.test(phoneDigits))) return fail('customer');
+  if (fullName.length < 2 || fullName.length > 140) return fail('customer');
+  if (!validCpf(cpf)) return fail('cpf_invalid');
+  if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return fail('phone');
   const phone = phoneDigits.length === 11
     ? `(${phoneDigits.slice(0, 2)}) ${phoneDigits.slice(2, 7)}-${phoneDigits.slice(7)}`
     : phoneDigits.length === 10
@@ -41,7 +54,7 @@ export async function createCustomer(form: FormData) {
     p_address: field(form, 'address'),
     p_phone: phone,
   });
-  if (error) return fail(error.code === '23505' ? 'cpf' : 'customer');
+  if (error) return customerFailure(error);
   succeed('customer');
 }
 
@@ -50,10 +63,12 @@ export async function updateCustomer(form: FormData) {
   const fullName = field(form, 'full_name');
   const cpf = field(form, 'cpf').replace(/\D/g, '');
   const phoneDigits = field(form, 'phone').replace(/\D/g, '');
-  if (!/^[0-9a-f-]{36}$/i.test(id) || fullName.length < 2 || fullName.length > 140 || !validCpf(cpf) || (phoneDigits && !/^\d{10,11}$/.test(phoneDigits))) return fail('customer');
+  if (!/^[0-9a-f-]{36}$/i.test(id) || fullName.length < 2 || fullName.length > 140) return fail('customer');
+  if (!validCpf(cpf)) return fail('cpf_invalid');
+  if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return fail('phone');
   const phone = phoneDigits.length === 11 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,7)}-${phoneDigits.slice(7)}` : phoneDigits.length === 10 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,6)}-${phoneDigits.slice(6)}` : '';
   const { error } = await getSupabaseBrowserClient().rpc('update_customer', { p_id:id,p_full_name:fullName,p_cpf:cpf,p_address:field(form,'address'),p_phone:phone });
-  if (error) return fail(error.code === '23505' ? 'cpf' : 'customer');
+  if (error) return customerFailure(error);
   succeed('customer');
 }
 

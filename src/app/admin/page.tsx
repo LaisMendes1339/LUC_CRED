@@ -78,7 +78,7 @@ export default function AdminPage() {
     return () => { active = false; };
   }, [router]);
 
-  if (!ready) return <main className="loading-screen"><div className="brand-mark small">LC</div><p>Carregando seu painel…</p></main>;
+  if (!ready) return <main className="loading-screen" aria-busy="true" aria-label="Carregando dados"><span className="loading-spinner" aria-hidden="true" /></main>;
 
   const query = typeof window === 'undefined' ? new URLSearchParams() : new URLSearchParams(window.location.search);
   return <Dashboard
