@@ -41,11 +41,11 @@ export default function AdminPage() {
         const [customers, loans, installments, payments, vehicles, vehicleSales, vehicleInstallments, vehiclePayments] = await Promise.all([
           db.from('customers').select('id,full_name,cpf,address,phone,created_at').order('full_name'),
           db.from('loans').select('id,customer_id,principal_cents,lent_on,interest_rate,interest_mode,payment_frequency,installment_count,first_due_on,agreed_total_cents,notes,status').order('created_at', { ascending: false }),
-          db.from('installments').select('id,loan_id,installment_number,due_on,amount_cents,paid_cents').order('due_on'),
+          db.from('installments').select('id,loan_id,installment_number,due_on,amount_cents,paid_cents,collection_status').order('due_on'),
           db.from('payments').select('id,loan_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
           db.from('vehicles').select('id,vehicle_type,model,model_year,purchased_on,purchase_price_cents,plate,notes,status,created_at').order('created_at', { ascending: false }),
           db.from('vehicle_sales').select('id,inventory_vehicle_id,vehicle_type,model,model_year,purchased_on,purchase_price_cents,sold_on,sale_price_cents,interest_rate,interest_mode,payment_frequency,installment_count,first_due_on,agreed_total_cents,notes,status').order('created_at', { ascending: false }),
-          db.from('vehicle_installments').select('id,vehicle_sale_id,installment_number,due_on,amount_cents,paid_cents').order('due_on'),
+          db.from('vehicle_installments').select('id,vehicle_sale_id,installment_number,due_on,amount_cents,paid_cents,collection_status').order('due_on'),
           db.from('vehicle_payments').select('id,vehicle_sale_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
         ]);
         if (!isActive()) return;

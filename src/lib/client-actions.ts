@@ -103,6 +103,22 @@ export async function updatePaymentDetails(form:FormData){const id=field(form,'i
 export async function deletePayment(id:string){return validId(id)?runMutation('delete_payment',{p_id:id}):'action';}
 export async function updateVehiclePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return 'payment';return runMutation('update_vehicle_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')});}
 export async function deleteVehiclePayment(id:string){return validId(id)?runMutation('delete_vehicle_payment',{p_id:id}):'action';}
+export async function markInstallmentLate(id:string){return validId(id)?runMutation('mark_installment_late',{p_installment_id:id}):'action';}
+export async function markVehicleInstallmentLate(id:string){return validId(id)?runMutation('mark_vehicle_installment_late',{p_installment_id:id}):'action';}
+export async function registerInstallmentPayment(form:FormData){
+  const installmentId=field(form,'installment_id'),receivedOn=field(form,'received_on'),amount=money(field(form,'amount'));
+  if(!validId(installmentId)||!dateValue(receivedOn)||!amount)return 'payment';
+  const {error}=await getSupabaseBrowserClient().rpc('register_installment_payment',{p_installment_id:installmentId,p_received_on:receivedOn,p_amount_cents:amount,p_note:field(form,'note')});
+  if(error){console.error('Luc Cred: falha ao registrar recebimento da parcela',{code:error.code,message:error.message});return error.message.includes('EXCEEDS')?'overpay':'payment';}
+  return null;
+}
+export async function registerVehicleInstallmentPayment(form:FormData){
+  const installmentId=field(form,'installment_id'),receivedOn=field(form,'received_on'),amount=money(field(form,'amount'));
+  if(!validId(installmentId)||!dateValue(receivedOn)||!amount)return 'payment';
+  const {error}=await getSupabaseBrowserClient().rpc('register_vehicle_installment_payment',{p_installment_id:installmentId,p_received_on:receivedOn,p_amount_cents:amount,p_note:field(form,'note')});
+  if(error){console.error('Luc Cred: falha ao registrar recebimento da parcela de veículo',{code:error.code,message:error.message});return error.message.includes('EXCEEDS')?'overpay':'payment';}
+  return null;
+}
 
 export async function createLoan(form: FormData) {
   const customerId = field(form, 'customer_id');
