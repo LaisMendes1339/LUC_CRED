@@ -2,13 +2,7 @@
 
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
 
-const money = (value: string) => {
-  const raw = value.trim();
-  const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
-  const amount = Number(normalized);
-  const cents = Math.round(amount * 100);
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : 0;
-};
+import { parseBrlCents as money } from '@/lib/money';
 const dateValue = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 const field = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
@@ -131,7 +125,7 @@ export async function createLoan(form: FormData) {
   const firstDue = field(form, 'first_due_on');
   if (!/^[0-9a-f-]{36}$/i.test(customerId) || !principal || !dateValue(lentOn) || !dateValue(firstDue) || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600) return 'loan';
 
-  const custom = field(form, 'custom_values').split(/[\n;]+/).map(value => money(value.trim())).filter(Boolean);
+  const custom = form.getAll('custom_values').map(value => money(String(value)));
   if (custom.length && custom.length !== count) return 'installments';
   let value = money(field(form, 'installment_value'));
   if (!custom.length && mode === 'fixed_monthly' && !value) {
@@ -164,17 +158,17 @@ export async function createLoan(form: FormData) {
 }
 
 function schedule(values: number[], firstDue: string, frequency: string) {
-  const start = new Date(`${firstDue}T12:00:00`);
+  const start = new Date(`${firstDue}T00:00:00Z`);
   return values.map((amount_cents, i) => {
     const due = new Date(start);
-    if (frequency === 'weekly') due.setDate(due.getDate() + i * 7);
-    else if (frequency === 'fortnightly') due.setDate(due.getDate() + i * 14);
+    if (frequency === 'weekly') due.setUTCDate(due.getUTCDate() + i * 7);
+    else if (frequency === 'fortnightly') due.setUTCDate(due.getUTCDate() + i * 14);
     else if (frequency === 'monthly') {
-      const day = due.getDate();
-      due.setDate(1);
-      due.setMonth(due.getMonth() + i);
-      due.setDate(Math.min(day, new Date(due.getFullYear(), due.getMonth() + 1, 0).getDate()));
-    } else due.setDate(due.getDate() + i * 30);
+      const day = due.getUTCDate();
+      due.setUTCDate(1);
+      due.setUTCMonth(due.getUTCMonth() + i);
+      due.setUTCDate(Math.min(day, new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth() + 1, 0)).getUTCDate()));
+    } else due.setUTCDate(due.getUTCDate() + i * 30);
     return { amount_cents, due_on: due.toISOString().slice(0, 10) };
   });
 }
@@ -211,7 +205,7 @@ export async function createVehicleSale(form: FormData) {
   const firstDue = field(form, 'first_due_on');
   if (!/^[0-9a-f-]{36}$/i.test(vehicleId) || !dateValue(soldOn) || !salePrice || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600 || !dateValue(firstDue)) return 'vehicle';
 
-  const custom = field(form, 'custom_values').split(/[\n;]+/).map(value => money(value.trim())).filter(Boolean);
+  const custom = form.getAll('custom_values').map(value => money(String(value)));
   if (custom.length && custom.length !== count) return 'installments';
   let values = custom;
   if (!values.length && mode === 'custom_amount') {
@@ -290,5 +284,7 @@ export async function changeAccessCode(form: FormData) {
 
 export async function logout() {
   await getSupabaseBrowserClient().auth.signOut();
+  // Discard authenticated application state after signing out.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   window.location.assign('/login');
 }
