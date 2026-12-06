@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Dashboard } from '@/components/dashboard';
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
@@ -24,20 +24,18 @@ export default function AdminPage() {
   const [vehicleLoadError, setVehicleLoadError] = useState(false);
   const [ready, setReady] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
+  const refreshData = useCallback(async (isActive: () => boolean = () => true) => {
       try {
         const db = getSupabaseBrowserClient();
         const { data: { session }, error: sessionError } = await db.auth.getSession();
         if (sessionError || !session) {
-          router.replace('/login');
+          if (isActive()) router.replace('/login');
           return;
         }
         const { data: staff, error: staffError } = await db.from('staff_users').select('active').eq('user_id', session.user.id).maybeSingle();
         if (staffError || !staff?.active) {
           await db.auth.signOut();
-          router.replace('/login?error=access');
+          if (isActive()) router.replace('/login?error=access');
           return;
         }
         const [customers, loans, installments, payments, vehicles, vehicleSales, vehicleInstallments, vehiclePayments] = await Promise.all([
@@ -50,7 +48,7 @@ export default function AdminPage() {
           db.from('vehicle_installments').select('id,vehicle_sale_id,installment_number,due_on,amount_cents,paid_cents').order('due_on'),
           db.from('vehicle_payments').select('id,vehicle_sale_id,received_on,amount_cents,note').order('received_on', { ascending: false }),
         ]);
-        if (!active) return;
+        if (!isActive()) return;
         setEmail(session.user.email ?? 'Acesso por código');
         const queryErrors = [
           ['customers', customers.error],
@@ -69,14 +67,17 @@ export default function AdminPage() {
         setData({ customers: customers.data ?? [], loans: loans.data ?? [], installments: installments.data ?? [], payments: payments.data ?? [], vehicles: vehicles.data ?? [], vehicleSales: vehicleSales.data ?? [], vehicleInstallments: vehicleInstallments.data ?? [], vehiclePayments: vehiclePayments.data ?? [] });
       } catch (error) {
         console.error('Luc Cred: erro ao carregar painel', error);
-        if (active) setLoadError(true);
+        if (isActive()) setLoadError(true);
       } finally {
-        if (active) setReady(true);
+        if (isActive()) setReady(true);
       }
-    }
-    void load();
-    return () => { active = false; };
   }, [router]);
+
+  useEffect(() => {
+    let active = true;
+    void refreshData(() => active);
+    return () => { active = false; };
+  }, [refreshData]);
 
   if (!ready) return <main className="loading-screen" aria-busy="true" aria-label="Carregando dados"><span className="loading-spinner" aria-hidden="true" /></main>;
 
@@ -86,8 +87,7 @@ export default function AdminPage() {
     email={email}
     loadError={loadError}
     vehicleLoadError={vehicleLoadError}
-    error={query.get('error') ?? ''}
-    saved={query.get('saved') ?? ''}
+    onDataChange={() => refreshData()}
     initialModal={query.get('modal') === 'settings' ? 'settings' : ''}
   />;
 }

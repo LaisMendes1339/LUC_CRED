@@ -1,14 +1,13 @@
 'use client';
 
 import { CarFront } from 'lucide-react';
-import { createVehicleInventory, updateVehicleInventory } from '@/lib/client-actions';
 
 type InventoryVehicle = { id:string;vehicle_type:'car'|'motorcycle';model:string;model_year:number;purchased_on:string;purchase_price_cents:number;plate:string;notes:string };
 
 const today = () => new Date().toLocaleDateString('en-CA');
 
-export function VehicleInventoryForm({ vehicle,onCancel }: { vehicle?:InventoryVehicle;onCancel: () => void }) {
-  return <form action={vehicle?updateVehicleInventory:createVehicleInventory} className="form-grid">
+export function VehicleInventoryForm({ vehicle,onCancel,onSubmit }: { vehicle?:InventoryVehicle;onCancel: () => void;onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void }) {
+  return <form onSubmit={onSubmit} className="form-grid">
     {vehicle&&<input type="hidden" name="id" value={vehicle.id}/>}
     <label>Tipo<select name="vehicle_type" defaultValue={vehicle?.vehicle_type??'car'}><option value="car">Automóvel</option><option value="motorcycle">Motocicleta</option></select></label>
     <label>Modelo<input name="model" defaultValue={vehicle?.model} minLength={2} maxLength={140} placeholder="Ex.: Honda Civic EXL" required /></label>

@@ -2,8 +2,6 @@
 
 import { getSupabaseBrowserClient } from '@/lib/supabase-browser';
 
-const fail = (key: string) => window.location.assign(`/admin?error=${key}`);
-const succeed = (key: string) => window.location.assign(`/admin?saved=${key}`);
 const money = (value: string) => {
   const raw = value.trim();
   const normalized = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
@@ -14,15 +12,15 @@ const money = (value: string) => {
 const dateValue = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value);
 const field = (form: FormData, name: string) => String(form.get(name) ?? '').trim();
 
-function customerFailure(error?: { code?: string; message?: string }) {
-  if (!error) return fail('customer');
+function customerFailure(error?: { code?: string; message?: string }): string {
+  if (!error) return 'customer';
   console.error('Luc Cred: falha ao salvar cliente', { code: error.code, message: error.message });
-  if (error.code === '23505') return fail('cpf');
+  if (error.code === '23505') return 'cpf';
   const message = error.message?.toUpperCase() ?? '';
-  if (message.includes('INVALID_CPF')) return fail('cpf_invalid');
-  if (message.includes('NOT_AUTHORIZED')) return fail('access');
-  if (message.includes('INVALID_CUSTOMER')) return fail('customer');
-  return fail('customer_save');
+  if (message.includes('INVALID_CPF')) return 'cpf_invalid';
+  if (message.includes('NOT_AUTHORIZED')) return 'access';
+  if (message.includes('INVALID_CUSTOMER')) return 'customer';
+  return 'customer_save';
 }
 
 function validCpf(value: string) {
@@ -40,9 +38,9 @@ export async function createCustomer(form: FormData) {
   const fullName = field(form, 'full_name');
   const cpf = field(form, 'cpf').replace(/\D/g, '');
   const phoneDigits = field(form, 'phone').replace(/\D/g, '');
-  if (fullName.length < 2 || fullName.length > 140) return fail('customer');
-  if (!validCpf(cpf)) return fail('cpf_invalid');
-  if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return fail('phone');
+  if (fullName.length < 2 || fullName.length > 140) return 'customer';
+  if (!validCpf(cpf)) return 'cpf_invalid';
+  if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return 'phone';
   const phone = phoneDigits.length === 11
     ? `(${phoneDigits.slice(0, 2)}) ${phoneDigits.slice(2, 7)}-${phoneDigits.slice(7)}`
     : phoneDigits.length === 10
@@ -55,7 +53,7 @@ export async function createCustomer(form: FormData) {
     p_phone: phone,
   });
   if (error) return customerFailure(error);
-  succeed('customer');
+  return null;
 }
 
 export async function updateCustomer(form: FormData) {
@@ -63,39 +61,48 @@ export async function updateCustomer(form: FormData) {
   const fullName = field(form, 'full_name');
   const cpf = field(form, 'cpf').replace(/\D/g, '');
   const phoneDigits = field(form, 'phone').replace(/\D/g, '');
-  if (!/^[0-9a-f-]{36}$/i.test(id) || fullName.length < 2 || fullName.length > 140) return fail('customer');
-  if (!validCpf(cpf)) return fail('cpf_invalid');
-  if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return fail('phone');
+  if (!/^[0-9a-f-]{36}$/i.test(id) || fullName.length < 2 || fullName.length > 140) return 'customer';
+  if (!validCpf(cpf)) return 'cpf_invalid';
+  if (phoneDigits && !/^\d{10,11}$/.test(phoneDigits)) return 'phone';
   const phone = phoneDigits.length === 11 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,7)}-${phoneDigits.slice(7)}` : phoneDigits.length === 10 ? `(${phoneDigits.slice(0,2)}) ${phoneDigits.slice(2,6)}-${phoneDigits.slice(6)}` : '';
   const { error } = await getSupabaseBrowserClient().rpc('update_customer', { p_id:id,p_full_name:fullName,p_cpf:cpf,p_address:field(form,'address'),p_phone:phone });
   if (error) return customerFailure(error);
-  succeed('customer');
+  return null;
 }
 
 export async function updateVehicleInventory(form: FormData) {
   const id=field(form,'id'),vehicleType=field(form,'vehicle_type'),model=field(form,'model'),year=Number(field(form,'model_year'));
   const purchasedOn=field(form,'purchased_on'),purchasePrice=money(field(form,'purchase_price')),plate=field(form,'plate').toUpperCase();
-  if(!/^[0-9a-f-]{36}$/i.test(id)||!['car','motorcycle'].includes(vehicleType)||model.length<2||model.length>140||!Number.isInteger(year)||year<1886||year>2100||!dateValue(purchasedOn)||!purchasePrice||plate.length>12)return fail('vehicle');
+  if(!/^[0-9a-f-]{36}$/i.test(id)||!['car','motorcycle'].includes(vehicleType)||model.length<2||model.length>140||!Number.isInteger(year)||year<1886||year>2100||!dateValue(purchasedOn)||!purchasePrice||plate.length>12)return 'vehicle';
   const {error}=await getSupabaseBrowserClient().rpc('update_vehicle_inventory',{p_vehicle_id:id,p_vehicle_type:vehicleType,p_model:model,p_model_year:year,p_purchased_on:purchasedOn,p_purchase_price_cents:purchasePrice,p_plate:plate,p_notes:field(form,'notes')});
-  if(error)return fail('vehicle');succeed('vehicle-stock');
+  if(error)return 'vehicle';return null;
 }
 
-async function runMutation(rpc:string,args:Record<string,unknown>,saved='updated') {
+async function runMutation(rpc:string,args:Record<string,unknown>):Promise<string|null> {
   const {error}=await getSupabaseBrowserClient().rpc(rpc,args);
-  if(error)return fail(error.code==='23505'?'cpf':'action');
-  succeed(saved);
+  if(error){
+    console.error(`Luc Cred: falha em ${rpc}`,{code:error.code,message:error.message});
+    const message=error.message.toUpperCase();
+    if(error.code==='23505')return 'cpf';
+    if(message.includes('CUSTOMER_HAS_LOANS'))return 'customer_has_loans';
+    if(message.includes('LOAN_HAS_PAYMENTS'))return 'loan_has_payments';
+    if(message.includes('VEHICLE_SALE_HAS_PAYMENTS'))return 'sale_has_payments';
+    if(message.includes('NOT_AUTHORIZED'))return 'access';
+    return 'action';
+  }
+  return null;
 }
 const validId=(id:string)=>/^[0-9a-f-]{36}$/i.test(id);
-export async function deleteCustomer(id:string){if(validId(id))await runMutation('delete_customer',{p_id:id});}
-export async function updateLoanNotes(form:FormData){const id=field(form,'id');if(validId(id))await runMutation('update_loan_notes',{p_id:id,p_notes:field(form,'notes')},'loan');}
-export async function deleteLoan(id:string){if(validId(id))await runMutation('delete_loan',{p_id:id});}
-export async function deleteVehicleInventory(id:string){if(validId(id))await runMutation('delete_vehicle_inventory',{p_vehicle_id:id},'vehicle-stock');}
-export async function updateVehicleSaleNotes(form:FormData){const id=field(form,'id');if(validId(id))await runMutation('update_vehicle_sale_notes',{p_id:id,p_notes:field(form,'notes')},'vehicle');}
-export async function deleteVehicleSale(id:string){if(validId(id))await runMutation('delete_vehicle_sale',{p_id:id},'vehicle-stock');}
-export async function updatePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return fail('payment');await runMutation('update_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')},'payment');}
-export async function deletePayment(id:string){if(validId(id))await runMutation('delete_payment',{p_id:id});}
-export async function updateVehiclePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return fail('payment');await runMutation('update_vehicle_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')},'payment');}
-export async function deleteVehiclePayment(id:string){if(validId(id))await runMutation('delete_vehicle_payment',{p_id:id});}
+export async function deleteCustomer(id:string){return validId(id)?runMutation('delete_customer',{p_id:id}):'action';}
+export async function updateLoanNotes(form:FormData){const id=field(form,'id');return validId(id)?runMutation('update_loan_notes',{p_id:id,p_notes:field(form,'notes')}):'action';}
+export async function deleteLoan(id:string){return validId(id)?runMutation('delete_loan',{p_id:id}):'action';}
+export async function deleteVehicleInventory(id:string){return validId(id)?runMutation('delete_vehicle_inventory',{p_vehicle_id:id}):'action';}
+export async function updateVehicleSaleNotes(form:FormData){const id=field(form,'id');return validId(id)?runMutation('update_vehicle_sale_notes',{p_id:id,p_notes:field(form,'notes')}):'action';}
+export async function deleteVehicleSale(id:string){return validId(id)?runMutation('delete_vehicle_sale',{p_id:id}):'action';}
+export async function updatePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return 'payment';return runMutation('update_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')});}
+export async function deletePayment(id:string){return validId(id)?runMutation('delete_payment',{p_id:id}):'action';}
+export async function updateVehiclePaymentDetails(form:FormData){const id=field(form,'id'),receivedOn=field(form,'received_on');if(!validId(id)||!dateValue(receivedOn))return 'payment';return runMutation('update_vehicle_payment_details',{p_id:id,p_received_on:receivedOn,p_note:field(form,'note')});}
+export async function deleteVehiclePayment(id:string){return validId(id)?runMutation('delete_vehicle_payment',{p_id:id}):'action';}
 
 export async function createLoan(form: FormData) {
   const customerId = field(form, 'customer_id');
@@ -106,10 +113,10 @@ export async function createLoan(form: FormData) {
   const frequency = field(form, 'frequency');
   const count = Number(field(form, 'count'));
   const firstDue = field(form, 'first_due_on');
-  if (!/^[0-9a-f-]{36}$/i.test(customerId) || !principal || !dateValue(lentOn) || !dateValue(firstDue) || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600) return fail('loan');
+  if (!/^[0-9a-f-]{36}$/i.test(customerId) || !principal || !dateValue(lentOn) || !dateValue(firstDue) || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600) return 'loan';
 
   const custom = field(form, 'custom_values').split(/[\n;]+/).map(value => money(value.trim())).filter(Boolean);
-  if (custom.length && custom.length !== count) return fail('installments');
+  if (custom.length && custom.length !== count) return 'installments';
   let value = money(field(form, 'installment_value'));
   if (!custom.length && mode === 'fixed_monthly' && !value) {
     const months = frequency === 'weekly' ? count / 4.345 : frequency === 'fortnightly' ? count / 2.172 : frequency === 'monthly' ? count : 0;
@@ -118,12 +125,12 @@ export async function createLoan(form: FormData) {
   let values = custom;
   if (!custom.length && mode === 'custom_amount') {
     const total = money(field(form, 'combined_total'));
-    if (!total || total < count) return fail('loan');
+    if (!total || total < count) return 'loan';
     const base = Math.floor(total / count);
     values = Array.from({ length: count }, (_, i) => base + (i < total % count ? 1 : 0));
   }
   if (!values.length) values = Array.from({ length: count }, () => value);
-  if (values.some(amount => !amount)) return fail('installments');
+  if (values.some(amount => !amount)) return 'installments';
   const installments = schedule(values, firstDue, frequency);
   const { error } = await getSupabaseBrowserClient().rpc('create_loan', {
     p_customer_id: customerId,
@@ -136,8 +143,8 @@ export async function createLoan(form: FormData) {
     p_notes: field(form, 'notes'),
     p_installments: installments,
   });
-  if (error) return fail('loan');
-  succeed('loan');
+  if (error) return 'loan';
+  return null;
 }
 
 function schedule(values: number[], firstDue: string, frequency: string) {
@@ -163,7 +170,7 @@ export async function createVehicleInventory(form: FormData) {
   const purchasedOn = field(form, 'purchased_on');
   const purchasePrice = money(field(form, 'purchase_price'));
   const plate = field(form, 'plate').toUpperCase();
-  if (!['car', 'motorcycle'].includes(vehicleType) || model.length < 2 || model.length > 140 || !Number.isInteger(modelYear) || modelYear < 1886 || modelYear > 2100 || !dateValue(purchasedOn) || !purchasePrice || plate.length > 12) return fail('vehicle');
+  if (!['car', 'motorcycle'].includes(vehicleType) || model.length < 2 || model.length > 140 || !Number.isInteger(modelYear) || modelYear < 1886 || modelYear > 2100 || !dateValue(purchasedOn) || !purchasePrice || plate.length > 12) return 'vehicle';
   const { error } = await getSupabaseBrowserClient().rpc('create_vehicle_inventory', {
     p_vehicle_type: vehicleType,
     p_model: model,
@@ -173,8 +180,8 @@ export async function createVehicleInventory(form: FormData) {
     p_plate: plate,
     p_notes: field(form, 'notes'),
   });
-  if (error) return fail('vehicle');
-  succeed('vehicle-stock');
+  if (error) return 'vehicle';
+  return null;
 }
 
 export async function createVehicleSale(form: FormData) {
@@ -186,24 +193,24 @@ export async function createVehicleSale(form: FormData) {
   const frequency = field(form, 'frequency');
   const count = Number(field(form, 'count'));
   const firstDue = field(form, 'first_due_on');
-  if (!/^[0-9a-f-]{36}$/i.test(vehicleId) || !dateValue(soldOn) || !salePrice || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600 || !dateValue(firstDue)) return fail('vehicle');
+  if (!/^[0-9a-f-]{36}$/i.test(vehicleId) || !dateValue(soldOn) || !salePrice || !Number.isFinite(rate) || rate < 0 || rate > 1000 || !['fixed_monthly', 'custom_amount'].includes(mode) || !['weekly', 'fortnightly', 'monthly', 'custom'].includes(frequency) || !Number.isInteger(count) || count < 1 || count > 600 || !dateValue(firstDue)) return 'vehicle';
 
   const custom = field(form, 'custom_values').split(/[\n;]+/).map(value => money(value.trim())).filter(Boolean);
-  if (custom.length && custom.length !== count) return fail('installments');
+  if (custom.length && custom.length !== count) return 'installments';
   let values = custom;
   if (!values.length && mode === 'custom_amount') {
     const total = money(field(form, 'combined_total'));
-    if (!total || total < count) return fail('vehicle');
+    if (!total || total < count) return 'vehicle';
     const base = Math.floor(total / count);
     values = Array.from({ length: count }, (_, i) => base + (i < total % count ? 1 : 0));
   }
   if (!values.length) {
     const months = frequency === 'weekly' ? count / 4.345 : frequency === 'fortnightly' ? count / 2.172 : frequency === 'monthly' ? count : 0;
     const installment = Math.round((salePrice * (1 + rate / 100 * months)) / count);
-    if (!installment) return fail('vehicle');
+    if (!installment) return 'vehicle';
     values = Array.from({ length: count }, () => installment);
   }
-  if (values.some(amount => !amount)) return fail('installments');
+  if (values.some(amount => !amount)) return 'installments';
 
   const { error } = await getSupabaseBrowserClient().rpc('create_vehicle_sale_from_inventory', {
     p_vehicle_id: vehicleId,
@@ -216,38 +223,38 @@ export async function createVehicleSale(form: FormData) {
     p_notes: field(form, 'notes'),
     p_installments: schedule(values, firstDue, frequency),
   });
-  if (error) return fail('vehicle');
-  succeed('vehicle');
+  if (error) return 'vehicle';
+  return null;
 }
 
 export async function registerVehiclePayment(form: FormData) {
   const vehicleSaleId = field(form, 'vehicle_sale_id');
   const receivedOn = field(form, 'received_on');
   const amount = money(field(form, 'amount'));
-  if (!/^[0-9a-f-]{36}$/i.test(vehicleSaleId) || !dateValue(receivedOn) || !amount) return fail('payment');
+  if (!/^[0-9a-f-]{36}$/i.test(vehicleSaleId) || !dateValue(receivedOn) || !amount) return 'payment';
   const { error } = await getSupabaseBrowserClient().rpc('register_vehicle_payment', {
     p_vehicle_sale_id: vehicleSaleId,
     p_received_on: receivedOn,
     p_amount_cents: amount,
     p_note: field(form, 'note'),
   });
-  if (error) return fail(error.message.includes('EXCEEDS') ? 'overpay' : 'payment');
-  succeed('vehicle-payment');
+  if (error) return error.message.includes('EXCEEDS') ? 'overpay' : 'payment';
+  return null;
 }
 
 export async function registerPayment(form: FormData) {
   const loanId = field(form, 'loan_id');
   const receivedOn = field(form, 'received_on');
   const amount = money(field(form, 'amount'));
-  if (!/^[0-9a-f-]{36}$/i.test(loanId) || !dateValue(receivedOn) || !amount) return fail('payment');
+  if (!/^[0-9a-f-]{36}$/i.test(loanId) || !dateValue(receivedOn) || !amount) return 'payment';
   const { error } = await getSupabaseBrowserClient().rpc('register_payment', {
     p_loan_id: loanId,
     p_received_on: receivedOn,
     p_amount_cents: amount,
     p_note: field(form, 'note'),
   });
-  if (error) return fail(error.message.includes('EXCEEDS') ? 'overpay' : 'payment');
-  succeed('payment');
+  if (error) return error.message.includes('EXCEEDS') ? 'overpay' : 'payment';
+  return null;
 }
 
 export async function changeAccessCode(form: FormData) {
@@ -255,14 +262,14 @@ export async function changeAccessCode(form: FormData) {
   const newCode = field(form, 'new_code');
   const confirmCode = field(form, 'confirm_code');
   if (!/^\d{4,12}$/.test(currentCode) || !/^\d{4,12}$/.test(newCode) || newCode !== confirmCode) {
-    return window.location.assign('/admin?error=code_change&modal=settings');
+    return 'code_change';
   }
   const { data, error } = await getSupabaseBrowserClient().rpc('change_access_code', {
     p_current_code: currentCode,
     p_new_code: newCode,
   });
-  if (error || data !== true) return window.location.assign('/admin?error=code_change&modal=settings');
-  window.location.assign('/admin?saved=code&modal=settings');
+  if (error || data !== true) return 'code_change';
+  return null;
 }
 
 export async function logout() {

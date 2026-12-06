@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { FilePlus2 } from 'lucide-react';
-import { createLoan } from '@/lib/client-actions';
 
 type CustomerOption={id:string;full_name:string;cpf:string};
 const today=()=>new Date().toLocaleDateString('en-CA');
@@ -16,7 +15,7 @@ function MoneyField({name,value,onChange,required=false,placeholder='0,00'}:{nam
   return <input name={name} value={value} onChange={event=>onChange(moneyText(event.target.value))} inputMode="decimal" placeholder={placeholder} required={required}/>;
 }
 
-export function LoanForm({customers,onCancel}:{customers:CustomerOption[];onCancel:()=>void}){
+export function LoanForm({customers,onCancel,onSubmit}:{customers:CustomerOption[];onCancel:()=>void;onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void}){
   const [mode,setMode]=useState('fixed_monthly');
   const [frequency,setFrequency]=useState('monthly');
   const [count,setCount]=useState('12');
@@ -31,7 +30,7 @@ export function LoanForm({customers,onCancel}:{customers:CustomerOption[];onCanc
   const suggested=mode==='fixed_monthly'&&principalCents>0?Math.round(principalCents*(1+(Number(rate)||0)/100*months)/n):0;
   const suggestedValue=suggested.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 
-  return <form action={createLoan} className="form-grid loan-form">
+  return <form onSubmit={onSubmit} className="form-grid loan-form">
     <label className="full">Cliente
       <select name="customer_id" required defaultValue=""><option value="" disabled>Selecione um cliente</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.full_name} · {cpf(customer.cpf)}</option>)}</select>
       {!customers.length&&<small className="field-warning">Cadastre um cliente antes de criar o empréstimo.</small>}

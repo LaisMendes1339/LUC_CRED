@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { CarFront } from 'lucide-react';
-import { createVehicleSale } from '@/lib/client-actions';
 
 type InventoryVehicle = { id: string; model: string; model_year: number; purchase_price_cents: number };
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -11,7 +10,7 @@ const digits = (value: string) => value.replace(/\D/g, '');
 const moneyText = (value: string) => digits(value) ? (Number(digits(value)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
 const parseMoney = (value: string) => { const normalized = value.trim().replace(/\./g, '').replace(',', '.'); const amount = Number(normalized); return Number.isSafeInteger(Math.round(amount * 100)) ? Math.round(amount * 100) : 0; };
 
-export function VehicleForm({ vehicle, onCancel }: { vehicle: InventoryVehicle; onCancel: () => void }) {
+export function VehicleForm({ vehicle, onCancel, onSubmit }: { vehicle: InventoryVehicle; onCancel: () => void; onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void }) {
   const [mode,setMode]=useState('fixed_monthly');
   const [frequency,setFrequency]=useState('monthly');
   const [count,setCount]=useState('12');
@@ -23,7 +22,7 @@ export function VehicleForm({ vehicle, onCancel }: { vehicle: InventoryVehicle; 
   const months=frequency==='weekly'?n/4.345:frequency==='fortnightly'?n/2.172:frequency==='monthly'?n:0;
   const suggested=mode==='fixed_monthly'&&saleCents>0?Math.round((saleCents*(1+(Number(rate)||0)/100*months))/n):0;
 
-  return <form action={createVehicleSale} className="form-grid">
+  return <form onSubmit={onSubmit} className="form-grid">
     <input type="hidden" name="vehicle_id" value={vehicle.id}/>
     <div className="customer-hint full"><span className="customer-avatar"><CarFront size={17}/></span><span><b>{vehicle.model} · {vehicle.model_year}</b><small>Comprado por {(vehicle.purchase_price_cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</small></span></div>
     <label>Data da venda<input name="sold_on" type="date" defaultValue={today()} required/></label>
