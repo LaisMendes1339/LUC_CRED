@@ -1,6 +1,7 @@
 'use client';
 
 import { CarFront } from 'lucide-react';
+import { MoneyInput } from '@/components/money-input';
 
 type InventoryVehicle = { id:string;vehicle_type:'car'|'motorcycle';model:string;model_year:number;purchased_on:string;purchase_price_cents:number;plate:string;notes:string };
 
@@ -14,7 +15,7 @@ export function VehicleInventoryForm({ vehicle,onCancel,onSubmit }: { vehicle?:I
     <label>Ano modelo<input name="model_year" type="number" min="1886" max="2100" defaultValue={vehicle?.model_year??new Date().getFullYear()} required /></label>
     <label>Placa<input name="plate" defaultValue={vehicle?.plate} maxLength={12} placeholder="ABC1D23" /></label>
     <label>Data da compra<input name="purchased_on" type="date" defaultValue={vehicle?.purchased_on??today()} required /></label>
-    <label>Valor de compra<input name="purchase_price" defaultValue={vehicle?(vehicle.purchase_price_cents/100).toLocaleString('pt-BR',{minimumFractionDigits:2}):''} inputMode="decimal" placeholder="45.000,00" required /></label>
+    <label>Valor de compra<MoneyInput name="purchase_price" initialCents={vehicle?.purchase_price_cents} placeholder="R$ 45.000,00" required /></label>
     <label className="full">Observações<textarea name="notes" defaultValue={vehicle?.notes} rows={2} maxLength={1000} placeholder="Informações do veículo (opcional)" /></label>
     <div className="modal-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button className="button primary"><CarFront size={16} /> {vehicle?'Salvar alterações':'Salvar no estoque'}</button></div>
   </form>;

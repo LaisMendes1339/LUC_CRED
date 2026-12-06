@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 import { CarFront } from 'lucide-react';
+import { MoneyInput } from '@/components/money-input';
+import { brl, parseBrlCents } from '@/lib/money';
 
 type InventoryVehicle = { id: string; model: string; model_year: number; purchase_price_cents: number };
 const today = () => new Date().toLocaleDateString('en-CA');
 const plusDays = (days: number) => { const date = new Date(`${today()}T12:00:00`); date.setDate(date.getDate() + days); return date.toLocaleDateString('en-CA'); };
-const digits = (value: string) => value.replace(/\D/g, '');
-const moneyText = (value: string) => digits(value) ? (Number(digits(value)) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
-const parseMoney = (value: string) => { const normalized = value.trim().replace(/\./g, '').replace(',', '.'); const amount = Number(normalized); return Number.isSafeInteger(Math.round(amount * 100)) ? Math.round(amount * 100) : 0; };
 
 export function VehicleForm({ vehicle, onCancel, onSubmit }: { vehicle: InventoryVehicle; onCancel: () => void; onSubmit:(event:React.FormEvent<HTMLFormElement>)=>void }) {
   const [mode,setMode]=useState('fixed_monthly');
@@ -16,28 +15,27 @@ export function VehicleForm({ vehicle, onCancel, onSubmit }: { vehicle: Inventor
   const [count,setCount]=useState('12');
   const [rate,setRate]=useState('5');
   const [salePrice,setSalePrice]=useState('');
-  const [combinedTotal,setCombinedTotal]=useState('');
   const n=Math.max(1,Number(count)||1);
-  const saleCents=parseMoney(salePrice);
+  const saleCents=parseBrlCents(salePrice);
   const months=frequency==='weekly'?n/4.345:frequency==='fortnightly'?n/2.172:frequency==='monthly'?n:0;
   const suggested=mode==='fixed_monthly'&&saleCents>0?Math.round((saleCents*(1+(Number(rate)||0)/100*months))/n):0;
 
   return <form onSubmit={onSubmit} className="form-grid">
     <input type="hidden" name="vehicle_id" value={vehicle.id}/>
-    <div className="customer-hint full"><span className="customer-avatar"><CarFront size={17}/></span><span><b>{vehicle.model} · {vehicle.model_year}</b><small>Comprado por {(vehicle.purchase_price_cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</small></span></div>
+    <div className="customer-hint full"><span className="customer-avatar"><CarFront size={17}/></span><span><b>{vehicle.model} · {vehicle.model_year}</b><small>Comprado por {brl(vehicle.purchase_price_cents)}</small></span></div>
     <label>Data da venda<input name="sold_on" type="date" defaultValue={today()} required/></label>
-    <label>Preço de venda<input name="sale_price" value={salePrice} onChange={event=>setSalePrice(moneyText(event.target.value))} inputMode="decimal" placeholder="52.000,00" required/></label>
+    <label>Preço de venda<MoneyInput name="sale_price" value={salePrice} onValueChange={setSalePrice} placeholder="R$ 52.000,00" required/></label>
     <div className="field-divider full"><span>CONDIÇÕES DA VENDA</span></div>
     <fieldset className="choice-group full"><legend>Forma de cobrança</legend>
       <label><input type="radio" name="interest_mode" value="fixed_monthly" checked={mode==='fixed_monthly'} onChange={()=>setMode('fixed_monthly')}/><span><b>Juros mensais</b><small>Calcular pelo prazo e taxa</small></span></label>
       <label><input type="radio" name="interest_mode" value="custom_amount" checked={mode==='custom_amount'} onChange={()=>setMode('custom_amount')}/><span><b>Valor combinado</b><small>Informar total a receber</small></span></label>
     </fieldset>
-    {mode==='fixed_monthly'?<label>Juros ao mês (%)<input name="interest_rate" type="number" min="0" max="1000" step="0.01" value={rate} onChange={event=>setRate(event.target.value)}/><small>Cálculo linear sobre o preço de venda.</small></label>:<label>Total combinado<input name="combined_total" value={combinedTotal} onChange={event=>setCombinedTotal(moneyText(event.target.value))} inputMode="decimal" placeholder="58.000,00" required/><small>Dividido igualmente entre as parcelas.</small></label>}
+    {mode==='fixed_monthly'?<label>Juros ao mês (%)<input name="interest_rate" type="number" min="0" max="1000" step="0.01" value={rate} onChange={event=>setRate(event.target.value)}/><small>Cálculo linear sobre o preço de venda.</small></label>:<label>Total combinado<MoneyInput name="combined_total" placeholder="R$ 58.000,00" required/><small>Dividido igualmente entre as parcelas.</small></label>}
     {mode==='fixed_monthly'?<input type="hidden" name="combined_total" value=""/>:<input type="hidden" name="interest_rate" value="0"/>}
     <label>Periodicidade<select name="frequency" value={frequency} onChange={event=>setFrequency(event.target.value)}><option value="weekly">Semanal</option><option value="fortnightly">Quinzenal</option><option value="monthly">Mensal</option><option value="custom">Personalizada</option></select></label>
     <label>Quantidade de parcelas<input name="count" type="number" min="1" max="600" value={count} onChange={event=>setCount(event.target.value)} required/></label>
     <label>Primeiro vencimento<input name="first_due_on" type="date" defaultValue={plusDays(30)} required/></label>
-    {mode==='fixed_monthly'&&<label>Parcela estimada<input value={suggested?(suggested/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'Informe preço e prazo'} readOnly/><small>Estimativa linear, ajustada ao prazo escolhido.</small></label>}
+    {mode==='fixed_monthly'&&<label>Parcela estimada<input value={suggested?brl(suggested):'Informe preço e prazo'} readOnly/><small>Estimativa linear, ajustada ao prazo escolhido.</small></label>}
     <label className="full">Observações da venda<textarea name="notes" rows={2} maxLength={1000} placeholder="Condições da venda (opcional)"/></label>
     <div className="modal-actions"><button type="button" className="button secondary" onClick={onCancel}>Cancelar</button><button className="button primary"><CarFront size={16}/> Lançar venda</button></div>
   </form>;

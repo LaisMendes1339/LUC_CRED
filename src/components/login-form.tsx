@@ -16,11 +16,14 @@ export function LoginForm() {
   const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    const saved = window.localStorage.getItem(REMEMBERED_CODE_KEY);
-    if (saved && validCode(saved)) {
-      setCode(saved);
-      setRememberCode(true);
-    }
+    const restore = window.setTimeout(() => {
+      const saved = window.localStorage.getItem(REMEMBERED_CODE_KEY);
+      if (saved && validCode(saved)) {
+        setCode(saved);
+        setRememberCode(true);
+      }
+    }, 0);
+    return () => window.clearTimeout(restore);
   }, []);
 
   function toggleRemember(value: boolean) {
@@ -49,6 +52,8 @@ export function LoginForm() {
         setErrorMessage('Código inválido ou acesso temporariamente bloqueado.');
         return;
       }
+      // Start a fresh navigation with the session cookie saved by Supabase.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
       window.location.assign('/admin');
     } catch (error) {
       console.error('Luc Cred: falha de autenticação pelo navegador', error);
